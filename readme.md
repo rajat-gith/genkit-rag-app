@@ -1,139 +1,238 @@
-# Genkit RAG Workshop - README
+# 🛠️ Building the HackFest AI Assistant using Firebase Genkit
 
-## Overview
+In this section, we will build our HackFest AI Assistant step by step using Firebase Genkit and Gemini.
 
-This project demonstrates how to build a **Retrieval-Augmented Generation (RAG)** application using **Firebase Genkit** and **Google Gemini**.
-
-Instead of allowing an AI model to answer entirely from its pre-trained knowledge, the application first retrieves relevant information from a knowledge base and then instructs Gemini to answer using only that retrieved information. This produces more reliable, grounded, and fact-based responses.
+By the end of this guide, you will have a fully functional Retrieval-Augmented Generation (RAG) application that answers HackFest-related questions using a local knowledge base.
 
 ---
 
-# Table of Contents
+# Step 1 – Create the Project
 
-1. What is Genkit?
-2. Core Concepts
-3. Project Setup
-4. Initializing Genkit
-5. Building the Knowledge Base
-6. Creating the Retriever
-7. Understanding Flows
-8. Input and Output Schemas
-9. Prompt Engineering
-10. Calling Gemini
-11. Returning Results
-12. Running the Project
-13. Genkit Developer UI
-14. Troubleshooting
-15. Complete Workflow
+## 🎯 Objective
+
+Create a new Node.js project for our Genkit application.
+
+## Run the following commands
+
+```bash
+mkdir hackathon-ai
+
+cd hackathon-ai
+
+npm init -y
+
+npm pkg set type="module"
+```
+
+## Expected Folder Structure
+
+```
+hackathon-ai/
+
+package.json
+```
 
 ---
 
-# 1. What is Genkit?
+# Step 2 – Install Dependencies
 
-Genkit is an AI application framework developed by Firebase.
+## 🎯 Objective
 
-Instead of manually writing API requests, parsing responses, validating outputs, logging, debugging, and managing workflows, Genkit provides these capabilities out of the box.
+Install Firebase Genkit, the Google AI plugin, and TypeScript tooling.
 
-Think of it like Express.js for backend development or React for frontend development—but designed specifically for AI applications.
+## Install Runtime Dependencies
 
-Genkit helps developers build AI applications that are:
+```bash
+npm install genkit @genkit-ai/google-genai
+```
 
-- Modular
-- Type-safe
-- Easy to debug
-- Observable
-- Production-ready
+## Install Development Dependencies
+
+```bash
+npm install -D genkit-cli tsx typescript
+```
+
+## Initialize TypeScript
+
+```bash
+npx tsc --init
+```
 
 ---
 
-# 2. Core Concepts
+# Step 3 – Configure the Gemini API Key
 
-The workshop is based on three major concepts.
+## 🎯 Objective
 
-## 2.1 Type-Safe Flows
+Allow Genkit to authenticate with Gemini.
 
-Large Language Models (LLMs) generate text.
+### Windows PowerShell
 
-Without validation, the AI might return data in inconsistent formats.
-
-Example:
-
-```
-John is 25 years old.
+```powershell
+$env:GEMINI_API_KEY="YOUR_API_KEY"
 ```
 
-or
+### Linux/macOS
 
-```
-Employee:
-Name: John
-Age: 25
+```bash
+export GEMINI_API_KEY="YOUR_API_KEY"
 ```
 
-or
+---
 
-```json
-{
-  "name":"John",
-  "age":25
+# Step 4 – Create the Project Structure
+
+Create the following folder and file.
+
+```
+hackathon-ai/
+
+src/
+    index.ts
+
+package.json
+tsconfig.json
+```
+
+---
+
+# Step 5 – Initialize Firebase Genkit
+
+## 🎯 Objective
+
+Initialize Genkit and register the Google AI plugin.
+
+Open **src/index.ts**
+
+Paste the following code.
+
+```ts
+import { genkit, z } from "genkit";
+import { googleAI } from "@genkit-ai/google-genai";
+
+const ai = genkit({
+    plugins: [googleAI()]
+});
+```
+
+---
+
+## What did we do?
+
+We created a Genkit instance.
+
+```
+Genkit
+
+↓
+
+Google AI Plugin
+
+↓
+
+Gemini API
+
+↓
+
+Gemini Model
+```
+
+Now our application can communicate with Gemini.
+
+---
+
+# Step 6 – Build the Knowledge Base
+
+## 🎯 Objective
+
+Create a simple in-memory knowledge base.
+
+Paste the following code below the Genkit initialization.
+
+```ts
+const HACKATHON_DATA = [
+    {
+        id: "doc1",
+        topic: "team size",
+        content:
+            "Teams must consist of exactly 2 to 4 members. Solo participation is not allowed."
+    },
+    {
+        id: "doc2",
+        topic: "prizes",
+        content:
+            "The grand prize is INR 15,00,000. Second prize is INR 75,000 and third prize is INR 50,000."
+    },
+    {
+        id: "doc3",
+        topic: "timeline",
+        content:
+            "HackFest starts on January 24th at 10:00 AM and runs continuously for 48 hours."
+    },
+    {
+        id: "doc4",
+        topic: "venue",
+        content:
+            "HackFest will be held at the Bhubaneswar IT Park Exhibition Center."
+    },
+    {
+        id: "doc5",
+        topic: "intellectual property",
+        content:
+            "All projects remain the intellectual property of the participating team."
+    }
+];
+```
+
+---
+
+## What did we do?
+
+Instead of storing information inside a database, we created a local knowledge base.
+
+Later, this can be replaced with:
+
+- Firestore
+- Vertex AI Search
+- Pinecone
+- ChromaDB
+- PostgreSQL
+
+---
+
+# Step 7 – Build the Retriever
+
+## 🎯 Objective
+
+Search the knowledge base for relevant documents.
+
+Paste the following function.
+
+```ts
+function localRetriever(query: string) {
+
+    const normalizedQuery = query.toLowerCase();
+
+    return HACKATHON_DATA.filter(doc =>
+
+        normalizedQuery.includes(doc.topic) ||
+
+        doc.content
+            .toLowerCase()
+            .split(" ")
+            .some(word =>
+                normalizedQuery.includes(word) &&
+                word.length > 4
+            )
+
+    );
+
 }
 ```
 
-Such inconsistencies make application development difficult.
-
-Genkit solves this problem using **Zod Schemas**.
-
-Example:
-
-```ts
-outputSchema: z.object({
-    answer: z.string(),
-    grounded: z.boolean()
-})
-```
-
-Now every response must follow the defined structure.
-
-Benefits:
-
-- Predictable outputs
-- Runtime validation
-- Better developer experience
-- Fewer application errors
-
 ---
 
-## 2.2 End-to-End Observability
-
-Observability means being able to inspect everything happening during AI execution.
-
-Genkit automatically records:
-
-- User input
-- Prompt
-- Retrieved context
-- Gemini response
-- Execution time
-- Errors
-- Token usage
-- Execution traces
-
-These traces can be viewed in the Genkit Developer UI.
-
-Benefits:
-
-- Easier debugging
-- Performance monitoring
-- Better prompt engineering
-- Production diagnostics
-
----
-
-## 2.3 Retrieval-Augmented Generation (RAG)
-
-Instead of relying entirely on Gemini's internal knowledge, RAG first retrieves relevant documents.
-
-Workflow:
+## How it works
 
 ```
 User Question
@@ -144,521 +243,321 @@ Search Knowledge Base
 
 ↓
 
-Retrieve Relevant Documents
+Matching Documents
 
 ↓
 
-Attach Context
-
-↓
-
-Gemini
-
-↓
-
-Grounded Response
-```
-
-Advantages:
-
-- Reduced hallucinations
-- More factual answers
-- Domain-specific knowledge
-- No model fine-tuning required
-
----
-
-# 3. Project Setup
-
-Initialize a Node.js project.
-
-```bash
-npm init -y
-```
-
-Enable ES Modules.
-
-```bash
-npm pkg set type="module"
-```
-
-Install Genkit.
-
-```bash
-npm install genkit @genkit-ai/google-genai
-```
-
-Install development dependencies.
-
-```bash
-npm install -D genkit-cli typescript tsx
-```
-
-Initialize TypeScript.
-
-```bash
-npx tsc --init
-```
-
-Set your Gemini API key.
-
-Windows PowerShell:
-
-```powershell
-$env:GEMINI_API_KEY="YOUR_API_KEY"
+Return Context
 ```
 
 ---
 
-# 4. Initializing Genkit
+# Step 8 – Define the Genkit Flow
 
-Import the required packages.
+## 🎯 Objective
 
-```ts
-import { genkit, z } from "genkit";
-import { googleAI } from "@genkit-ai/google-genai";
-```
+Create a reusable AI workflow.
 
-Initialize Genkit.
+Paste the following code.
 
 ```ts
-const ai = genkit({
-    plugins:[googleAI()]
-});
-```
+export const hackathonRagFlow = ai.defineFlow(
+    {
+        name: "hackathonRagFlow",
 
-The `googleAI()` plugin enables communication with Google's Gemini models.
+        inputSchema: z.object({
+            question: z.string()
+        }),
+
+        outputSchema: z.object({
+            answer: z.string(),
+            contextUsed: z.array(z.string()),
+            grounded: z.boolean()
+        })
+    },
+
+    async ({ question }) => {
+
+    }
+);
+```
 
 ---
 
-# 5. Building the Knowledge Base
+## What is a Flow?
 
-The workshop stores data inside an in-memory array.
-
-```ts
-const HACKATHON_DATA = [
-    ...
-];
-```
-
-Each document contains:
-
-- id
-- topic
-- content
-
-Example:
-
-```
-Topic:
-Team Size
-
-Content:
-Teams must contain exactly 2-4 members.
-```
-
-Another document contains prize information.
-
-Another contains the timeline.
-
-Another contains intellectual property rules.
-
-In a real application this information would come from:
-
-- PDFs
-- SQL databases
-- NoSQL databases
-- Vector databases
-- Enterprise documents
-
-For learning purposes, the workshop uses a simple JavaScript array.
-
----
-
-# 6. Creating the Retriever
-
-The retriever searches the knowledge base.
-
-Function:
-
-```ts
-localRetriever(question)
-```
-
-Process:
+A Flow is Genkit's reusable execution pipeline.
 
 ```
 User Question
 
 ↓
 
-Convert to lowercase
+Retrieve Context
 
 ↓
 
-Compare against every document
+Build Prompt
 
 ↓
 
-Find matching topics/content
+Call Gemini
 
 ↓
 
-Return matching documents
+Return Output
 ```
 
-Example:
+---
+
+# Step 9 – Retrieve Context
+
+Inside the Flow, paste:
+
+```ts
+const matchedDocs = localRetriever(question);
+
+const contextStrings = matchedDocs.map(doc => doc.content);
+```
+
+---
+
+## What happens?
+
+The retriever searches our knowledge base and returns only relevant documents.
+
+---
+
+# Step 10 – Create the Prompt
+
+Paste the following code.
+
+```ts
+const systemPrompt = `
+You are the official HackFest Assistant.
+
+Answer ONLY using the supplied context.
+
+Never hallucinate.
+
+If the answer is unavailable,
+say you don't know.
+`;
+
+const userPrompt = `
+Context:
+
+${contextStrings.join("\n")}
 
 Question:
 
-```
-What is the first prize?
-```
-
-Retriever returns:
-
-```
-Prize Document
-```
-
-Only the relevant context is forwarded to Gemini.
-
----
-
-# 7. Understanding Flows
-
-A Flow is Genkit's way of defining reusable AI workflows.
-
-Instead of writing:
-
-```ts
-generate(...)
-```
-
-everywhere, we define:
-
-```ts
-hackathonRagFlow()
-```
-
-A Flow contains:
-
-- Input
-- Business logic
-- AI calls
-- Output
-
-Everything stays organized inside a single reusable unit.
-
----
-
-# 8. Input Schema
-
-The input schema defines what users are allowed to send.
-
-Example:
-
-```ts
-inputSchema: z.object({
-    question:z.string()
-})
-```
-
-Only a string named `question` is accepted.
-
-Benefits:
-
-- Validation
-- Better documentation
-- Runtime safety
-
----
-
-# 9. Output Schema
-
-The output schema defines what the Flow returns.
-
-Example:
-
-```ts
-{
-    answer,
-    contextUsed,
-    grounded
-}
-```
-
-Meaning:
-
-### answer
-
-The final response from Gemini.
-
-### contextUsed
-
-The retrieved document topics used to answer the question.
-
-### grounded
-
-A boolean indicating whether supporting context was found.
-
-Example:
-
-```json
-{
-  "answer":"First prize is ₹15 lakh.",
-  "contextUsed":["prizes"],
-  "grounded":true
-}
+${question}
+`;
 ```
 
 ---
 
-# 10. Prompt Engineering
+## Why two prompts?
 
-The Flow constructs two prompts.
+### System Prompt
 
-## System Prompt
+Defines the AI's behaviour.
 
-The system prompt defines the AI's behavior.
+### User Prompt
 
-Example:
+Contains:
 
-```
-You are the official assistant.
-
-Use ONLY the provided context.
-
-If the answer is unavailable,
-say you do not know.
-
-Never hallucinate.
-```
-
-This prevents Gemini from inventing information.
+- Retrieved Context
+- User Question
 
 ---
 
-## User Prompt
+# Step 11 – Call Gemini
 
-The user prompt contains:
+Paste the following code.
 
-- Retrieved context
-- User question
+```ts
+const response = await ai.generate({
 
-Example:
+    model: googleAI.model("gemini-2.5-flash"),
 
+    system: systemPrompt,
+
+    prompt: userPrompt,
+
+    config: {
+        temperature: 0.1
+    }
+
+});
 ```
-Context
-
-First prize is ₹15 lakh.
-
-Question
-
-What is the first prize?
-```
-
-Both prompts are sent together to Gemini.
 
 ---
 
-# 11. Calling Gemini
-
-Gemini is called using:
-
-```ts
-ai.generate(...)
-```
-
-Parameters include:
-
-- Model
-- Temperature
-- System prompt
-- User prompt
-
-The workshop uses:
-
-```ts
-temperature:0.1
-```
+## Why Temperature = 0.1?
 
 A low temperature produces:
 
+- More factual answers
 - Less creativity
-- More deterministic outputs
-- Better factual responses
+- Better RAG performance
 
 ---
 
-# 12. Returning Results
+# Step 12 – Return the Result
 
-After Gemini responds, the Flow returns:
+Paste:
 
 ```ts
-{
-    answer,
-    contextUsed,
-    grounded
-}
+return {
+
+    answer: response.text,
+
+    contextUsed:
+        matchedDocs.map(doc => doc.topic),
+
+    grounded:
+        matchedDocs.length > 0
+
+};
 ```
 
-Example:
+---
+
+## What does the Flow return?
 
 ```json
 {
-    "answer":"HackFest starts on January 24 at 10 AM.",
-    "contextUsed":["timeline"],
-    "grounded":true
+    "answer": "The first prize is INR 15,00,000.",
+    "contextUsed": [
+        "prizes"
+    ],
+    "grounded": true
 }
 ```
 
-Applications can use this structured data directly.
-
 ---
 
-# 13. Running the Project
+# Step 13 – Run the Application
 
-Start the application using:
+Start the Genkit development server.
 
 ```bash
 npx genkit start -- npx tsx src/index.ts
 ```
 
-This launches:
-
-- Your application
-- Genkit Developer UI
-
 ---
 
-# 14. Genkit Developer UI
+# Step 14 – Open the Developer UI
 
-Open:
+Open your browser.
 
 ```
 http://localhost:4000
 ```
 
-The dashboard allows you to:
-
-- Run Flows
-- View prompts
-- Inspect responses
-- Measure latency
-- View retrieved context
-- Inspect execution traces
-
-This greatly simplifies debugging AI applications.
-
 ---
 
-# 15. Troubleshooting
+# Step 15 – Test the Flow
 
-## Error
+Run the Flow using the following input.
 
-```
-npm error could not determine executable
-```
-
-Cause:
-
-Missing CLI dependencies.
-
-Solution:
-
-Install:
-
-```bash
-npm install -D genkit-cli tsx typescript
+```json
+{
+    "question": "What is the first prize?"
+}
 ```
 
 ---
 
-## Error
+## Expected Output
 
-Developer UI shows no flows.
-
-Cause:
-
-Your application is not connected to the Genkit server.
-
-Solution:
-
-Restart using:
-
-```bash
-npx genkit start -- npx tsx src/index.ts
+```json
+{
+    "answer": "The grand prize is INR 15,00,000.",
+    "contextUsed": [
+        "prizes"
+    ],
+    "grounded": true
+}
 ```
 
 ---
 
-## Error
+# Step 16 – Experiment
+
+Try asking:
 
 ```
-API_KEY_INVALID
+Can I participate alone?
 ```
 
-Cause:
-
-Gemini API key has not been configured.
-
-Solution:
-
-Set the environment variable.
-
-PowerShell:
-
-```powershell
-$env:GEMINI_API_KEY="YOUR_API_KEY"
+```
+Where is the venue?
 ```
 
----
-
-# Complete Workflow
-
-The complete RAG pipeline is:
+```
+Who owns the project?
+```
 
 ```
-User
- │
- ▼
-Genkit Flow
- │
- ▼
-Retriever
- │
- ▼
-Knowledge Base
- │
- ▼
-Relevant Documents
- │
- ▼
-Build Prompt
- │
- ▼
-Gemini
- │
- ▼
-Structured Output
- │
- ▼
-Application
+When does HackFest start?
+```
+
+```
+What is the second prize?
 ```
 
 ---
 
-# Summary
+# Step 17 – Observe the Execution
 
-This workshop demonstrates how to build a production-style RAG application using Firebase Genkit.
+Inside the Genkit Developer UI, inspect:
 
-The application:
+- Flow Execution
+- Retrieved Documents
+- Generated Prompt
+- Gemini Response
+- Token Usage
+- Latency
+- Output
 
-- Retrieves relevant information from a knowledge base.
-- Uses Zod schemas for type-safe inputs and outputs.
-- Constructs grounded prompts.
-- Calls Gemini with retrieved context.
-- Returns structured responses.
-- Provides execution traces through the Genkit Developer UI.
-- Helps developers build reliable, observable, and maintainable AI applications.
+Observe how Genkit shows every stage of the execution.
+
+---
+
+# 🎉 Congratulations!
+
+You have successfully built a Retrieval-Augmented Generation (RAG) application using Firebase Genkit.
+
+## What you learned
+
+✅ Initialize Firebase Genkit
+
+✅ Connect to Gemini
+
+✅ Build a local knowledge base
+
+✅ Retrieve relevant documents
+
+✅ Construct prompts dynamically
+
+✅ Create reusable Genkit Flows
+
+✅ Generate grounded AI responses
+
+✅ Debug and inspect execution using the Genkit Developer UI
+
+---
+
+# Next Steps
+
+You can extend this project by replacing the local knowledge base with:
+
+- Firestore
+- Cloud SQL
+- Vertex AI Search
+- Pinecone
+- ChromaDB
+
+You can also build a frontend using React or deploy the application to Cloud Run or Firebase App Hosting.
